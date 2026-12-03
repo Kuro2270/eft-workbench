@@ -35,6 +35,7 @@ python3 thumb.py <id>                       # サムネイル（ショート用�
 4. サイト用の画像を作る：`python3 site_images.py`
 5. リポジトリの一番上で `node build.mjs`（サイトのラットスポットのページに出る）
 6. GitHub に上げたら、Actions の「SNS｜動画を Bluesky で告知する」を押す（まだ告知していない動画を1本告知する）
+7. Actions の「SNS｜ショートにサイトへの案内コメントを付ける」を押す（まだコメントが付いていない動画に、サイトのそのスポットへのリンクを付ける）。付いたら、YouTube Studio → コメント で「固定」にする
 
 ## 長尺（作業中は公開しない）
 長尺の章は、上の 2 の `short` を `long` にして `build_clip.py` → `outro.py` まで。そのあと

@@ -46,6 +46,25 @@ function paintRat(){
     <figure class="ratmap"${tall}><a class="full" href="${ja ? map.img.ja : map.img.en}" target="_blank" rel="noopener"><img src="${ja ? map.img.ja : map.img.en}" alt="${esc(nmOf(map))}" width="${size.w}" height="${size.h}"></a>${pins}</figure>
     <div class="ratlist">${cards}</div>`;
 }
+/* 「#rat-<スポットの id>」付きで開かれたとき（YouTube のコメントのリンクなど）：そのスポットのマップに切り替えて、そのスポットまで移る。
+   はじめに出るマップ（前に選んだマップ、無ければ一覧の最初）に無いスポットは、切り替えないとページの中に居ないため。
+   ここでは設定の保存は呼ばない（リンクで来ただけで、選び直したわけではないので） */
+function openRatHash(){
+  const box = document.getElementById("ratPanel"), m = location.hash.match(/^#rat-([\w-]+)$/);
+  if(!box || box.hidden || !RAT || !m) return;
+  const sp = RAT.spots.find(s => s.id === m[1]);
+  if(!sp) return;
+  const now = (RAT.maps.find(x => x.id === S.ratMap) || RAT.maps[0]).id;
+  if(now !== sp.map){ S.ratMap = sp.map; paintRat(); }
+  const el = document.getElementById("rat-" + sp.id);
+  if(el) el.scrollIntoView();
+}
+// サイトを作るとき（site/bake.mjs がこのファイルをブラウザの外で動かす）は、window が無いので付けない
+if(typeof window !== "undefined"){
+  window.addEventListener("load", openRatHash);
+  window.addEventListener("hashchange", openRatHash);
+}
+
 document.getElementById("ratPanel").addEventListener("click", e => {
   const tab = e.target.closest("button[data-ratmap]");
   if(tab){ S.ratMap = tab.dataset.ratmap; saveSettings(); paintRat(); return; }
