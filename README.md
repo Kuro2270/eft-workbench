@@ -30,7 +30,7 @@ Escape from Tarkov の無料ツール集。tarkov.dev のデータを使う。
 | `.github/workflows/bsky-like.yml` | 「SNS｜Bluesky のいいね」：タルコフの投稿にいいねを付ける（自動・1日1回。夜に予備の時刻つき） |
 | `.github/workflows/mtg-bsky-like.yml` | 「SNS｜Bluesky のいいね・MTG」：MTG のサイトのアカウントで、MTG の投稿にいいねを付ける（`sns/mtg-bsky-like.mjs`。自動・1日1回。結果は件数だけ出す） |
 | `.github/workflows/bsky-post-video.yml` | 「SNS｜動画を Bluesky で告知する」：ラットスポットのショート動画を1本ずつ告知する（手動） |
-| `.github/workflows/yt-comment.yml` | 「SNS｜ショートにサイトへの案内コメントを付ける」：ラットスポットのショート動画に、サイトのそのスポットのページへのリンクをコメントする（手動。固定は YouTube Studio で手で） |
+| `.github/workflows/yt-comment.yml` | 「SNS｜ショートにサイトへの案内コメントを付ける」：ラットスポットのショート動画に、サイトのそのスポットのページへのリンクをコメントする（自動・週1回の月曜。手でも押せる。固定は YouTube Studio で手で） |
 | `sns/` | Bluesky とのやり取り（`bsky.mjs`）・いいね（`bsky-like.mjs`）・1日1回の確認（`bsky-like-done.mjs`）・動画の告知（`bsky-post-video.mjs`）、YouTube とのやり取り（`youtube.mjs`）・ショートへの案内コメント（`yt-comment.mjs`） |
 | `tools/` | 手元専用の道具（マップ作成） |
 | `rat/` | ラットスポットの動画を作る道具と、ラットスポットのページの元データ（公開されない。使い方は `rat/README.md`） |
