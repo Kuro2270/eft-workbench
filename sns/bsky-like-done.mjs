@@ -13,6 +13,8 @@
  * 環境変数：GITHUB_TOKEN（actions: read）、GITHUB_REPOSITORY、GITHUB_RUN_ID（Actions が入れる）
  *           LIKE_WORKFLOW … ワークフローのファイル名（既定 bsky-like.yml）
  *           LIKE_DAY_START_JST … 「今日」の始まりの時刻（日本時間。既定 4）
+ *           LIKE_RUNS_PER_DAY … 1日の分を何回に分けて付けるか（既定 1＝これまでと同じ。2 以上なら、成功がその回数に届くまでは「まだ」）
+ *   GITHUB_OUTPUT には count（今日もう成功した回数）も書く（分けて付けるとき、今回が何回目かを知るため）
  * 調べられなかったとき（GitHub に届かないなど）は失敗にする（次の時刻にもう一度調べる。済んでいないのに止めたり、2回付けたりしないため）
  */
 import { appendFile } from "node:fs/promises";
@@ -21,6 +23,7 @@ const API = process.env.GITHUB_API_URL || "https://api.github.com";
 const REPO = process.env.GITHUB_REPOSITORY, RUN_ID = Number(process.env.GITHUB_RUN_ID || 0), TOKEN = process.env.GITHUB_TOKEN;
 const WORKFLOW = process.env.LIKE_WORKFLOW || "bsky-like.yml";
 const START_H = Number(process.env.LIKE_DAY_START_JST ?? 4);
+const RUNS = Math.max(1, parseInt(process.env.LIKE_RUNS_PER_DAY || "1", 10) || 1);
 const NOW = process.env.LIKE_NOW ? Date.parse(process.env.LIKE_NOW) : Date.now();   // 確認用（時刻を決めて試す）
 
 /* 「今日」の始まり（UTC のミリ秒）：日本時間の朝 START_H 時 */
@@ -38,12 +41,17 @@ async function main(){
   const runs = (await r.json()).workflow_runs || [];
   const done = runs.filter(x => x.id !== RUN_ID && x.conclusion === "success");
   const jst = t => new Date(Date.parse(t) + 9 * 3600000).toISOString().slice(5, 16).replace("T", " ");
-  const msg = done.length
-    ? `今日（日本時間 ${jst(from)} から）の自動のいいねは、もう済んでいます（#${done.map(x => x.run_number).join("・#")}）。今回は何もしません。`
-    : `今日（日本時間 ${jst(from)} から）の自動のいいねは、まだです。いいねを付けます。`;
+  const finished = done.length >= RUNS;
+  const msg = RUNS === 1
+    ? (finished
+      ? `今日（日本時間 ${jst(from)} から）の自動のいいねは、もう済んでいます（#${done.map(x => x.run_number).join("・#")}）。今回は何もしません。`
+      : `今日（日本時間 ${jst(from)} から）の自動のいいねは、まだです。いいねを付けます。`)
+    : (finished
+      ? `今日（日本時間 ${jst(from)} から）の自動のいいねは、${RUNS} 回とも済んでいます（#${done.map(x => x.run_number).join("・#")}）。今回は何もしません。`
+      : `今日（日本時間 ${jst(from)} から）の自動のいいねは、${RUNS} 回のうち ${done.length} 回が済んでいます。${done.length + 1} 回目を付けます。`);
   console.log(msg);
-  if(process.env.GITHUB_OUTPUT) await appendFile(process.env.GITHUB_OUTPUT, `done=${done.length ? "true" : "false"}\n`);
-  if(done.length && process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, msg + "\n");
+  if(process.env.GITHUB_OUTPUT) await appendFile(process.env.GITHUB_OUTPUT, `done=${finished ? "true" : "false"}\ncount=${done.length}\n`);
+  if(finished && process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, msg + "\n");
 }
 
 if(import.meta.url === `file://${process.argv[1]}`) main().catch(e => { console.error("調べられませんでした:", e.message); process.exit(1); });
