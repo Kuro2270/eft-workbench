@@ -1,25 +1,30 @@
 name: SNS｜GyotakuCat：Bluesky のいいね（自動・毎日）
 
-# GyotakuCat の Bluesky で、魚拓・版画・釣りについての最近の投稿を探して、いいねを付ける。役割はこれだけで、投稿はしない。
+# GyotakuCat の Bluesky で、魚拓・版画・釣り・猫についての最近の投稿を探して、いいねを付ける。役割はこれだけで、投稿はしない。
 # タルコフのいいね（bsky-like.yml）とは別のワークフロー・別のアカウント。探して付ける本体は sns/gyotaku-bsky-like.mjs。
-# 自動の実行は1日1回、決めた件数を付ける。
-#   GitHub の定時実行は混むと数時間遅れたり飛ばされたりするので、夜に2回の時刻を入れてある（22:07・翌1:07）。
-#   最初に動いた回だけがいいねを付け、あとの回は「今日の分はもう済んでいる」と調べて何もしない（調べるのは sns/bsky-like-done.mjs。タルコフのいいねと同じ部品）。
+# 自動の実行は、1日に決めた件数を付ける。1回で全部付けるか、何回かに分けて付けるかを選べる（GYOTAKU_BSKY_LIKE_PARTS。無ければ1回）。
+#   GitHub の定時実行は混むと数時間遅れたり飛ばされたりするので、夜に5回の時刻を入れてある（22:07・23:37・翌1:07・2:22・3:07）。
+#   決めた回数（1〜4回）だけがいいねを付け、あとの回は「今日の分はもう済んでいる」と調べて何もしない（調べるのは sns/bsky-like-done.mjs。タルコフのいいねと同じ部品）。
+#   分けるときは、1日の件数を回数で割って付ける（50 件を 4 回なら 12・13・12・13）。
 #   「今日」は日本時間の朝4時から翌朝4時まで。1件も付けられずに失敗した回は済んだことにせず、次の時刻にもう一度動く。
 #   その日に手で付けたいいね・手で押した実行の分は、件数に数えない。
 # 必要な設定（Settings → Secrets and variables → Actions）
 #   Secrets  : GYOTAKU_BSKY_HANDLE（gyotakucat.bsky.social）、GYOTAKU_BSKY_APP_PASSWORD（GyotakuCat の Bluesky の設定で作るアプリパスワード）
-#   Variables: GYOTAKU_BSKY_LIKE_LIMIT（1回に付ける数。無ければ 10 件。10〜200 件の間で使う）。「Repository variables」に登録する
+#   Variables: GYOTAKU_BSKY_LIKE_LIMIT（1日に付ける数。無ければ 10 件。10〜200 件の間で使う）。「Repository variables」に登録する
+#              GYOTAKU_BSKY_LIKE_PARTS（1日の分を何回に分けるか。1〜4。無ければ 1 回）。「Repository variables」に登録する
 # いいねとの間は「20 秒〜75 秒のランダム」あける（10 件で 8 分ほど、50 件で 40 分ほど）。付けたいいねは、実行結果の Summary に一覧で出る。
 # 同じ人には、きのう・きょういいねを付けていたら付けない（1日以上あける。手で付けたいいねも含む）。
 # 止めるとき：Actions の画面でこのワークフローを開き、右上の「…」→「Disable workflow」。
 # 手で押すときは「候補を見るだけ」にすると、いいねを付けずに候補だけ見られる。
-# 手で押して付けるときは、指定の件数（空なら設定の値）まで付ける。手で押した実行は、自動の1日1回とは別に数える（自動の分は減らない）。
+# 手で押して付けるときは、指定の件数（空なら設定の値）まで、その1回で付ける（分けない）。手で押した実行は、自動の分とは別に数える（自動の分は減らない）。
 
 on:
   schedule:
-    - cron: "7 13 * * *"       # 毎日 22:07（日本時間）。ふだんはこの回が付ける
-    - cron: "7 16 * * *"       # 翌 1:07（予備。その日の分が済んでいれば何もしない。朝4時までは前の日の分として数える）
+    - cron: "7 13 * * *"       # 毎日 22:07（日本時間）。1回目
+    - cron: "37 14 * * *"      # 23:37。分けるときの2回目（分けないときは予備）
+    - cron: "7 16 * * *"       # 翌 1:07。3回目（その日の分が済んでいれば何もしない。朝4時までは前の日の分として数える）
+    - cron: "22 17 * * *"      # 翌 2:22。4回目
+    - cron: "7 18 * * *"       # 翌 3:07。予備
   workflow_dispatch:
     inputs:
       dry_run:
@@ -55,6 +60,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           LIKE_WORKFLOW: gyotaku-bsky-like.yml
+          LIKE_RUNS_PER_DAY: ${{ vars.GYOTAKU_BSKY_LIKE_PARTS || '1' }}
         run: node sns/bsky-like-done.mjs
 
       - name: いいねを付ける
@@ -63,6 +69,8 @@ jobs:
           DRY_RUN: ${{ inputs.dry_run == true && '1' || '' }}
           LIKE_LIMIT: ${{ inputs.limit || vars.GYOTAKU_BSKY_LIKE_LIMIT || '10' }}
           LIKE_LIMIT_SRC: ${{ inputs.limit && 'input' || vars.GYOTAKU_BSKY_LIKE_LIMIT && 'var' || 'default' }}
+          LIKE_PARTS: ${{ vars.GYOTAKU_BSKY_LIKE_PARTS || '1' }}
+          LIKE_PART_INDEX: ${{ steps.done.outputs.count || '0' }}
           MANUAL: ${{ github.event_name == 'workflow_dispatch' && '1' || '' }}
           BSKY_HANDLE: ${{ secrets.GYOTAKU_BSKY_HANDLE }}
           BSKY_APP_PASSWORD: ${{ secrets.GYOTAKU_BSKY_APP_PASSWORD }}
